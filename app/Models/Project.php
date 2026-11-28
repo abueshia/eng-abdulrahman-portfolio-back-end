@@ -214,4 +214,21 @@ class Project extends Model implements HasMedia
     {
         return $query->orderBy('sort_order', 'asc')->orderByDesc('completed_at')->orderByDesc('id');
     }
+
+    /**
+     * Scope a query for the public GET /api/v1/projects listing:
+     * featured projects first ordered by updated_at ASC (earliest updated first),
+     * followed by remaining projects newest-first via COALESCE(completed_at, created_at) DESC, then id DESC.
+     *
+     * @param  Builder<Project>  $query
+     * @return Builder<Project>
+     */
+    public function scopeOrderedForPublicList(Builder $query): Builder
+    {
+        return $query
+            ->orderByDesc('projects.is_featured')
+            ->orderByRaw('CASE WHEN projects.is_featured = 1 THEN projects.updated_at END ASC')
+            ->orderByRaw('CASE WHEN projects.is_featured = 0 THEN COALESCE(projects.completed_at, projects.created_at) END DESC')
+            ->orderByDesc('projects.id');
+    }
 }

@@ -142,7 +142,10 @@ abstract class BaseRepository implements BaseRepositoryInterface
                     ? (int) $item['sort_order']
                     : $position;
 
-                $this->query()->whereKey($id)->update(['sort_order' => $sortOrder]);
+                $this->query()
+                    ->toBase()
+                    ->where($this->model->getKeyName(), $id)
+                    ->update(['sort_order' => $sortOrder]);
                 $position++;
             }
         });

@@ -38,7 +38,8 @@ success: { code, success: true, message, data }            // + pagination (GET 
 | live_url, repo_url | string | `null` |
 | case_study_url, started_at | — | **always `null`** (no DB column) |
 | completed_at | `YYYY-MM-DD` | `null` |
-| is_featured | bool | no (currently all `false`) |
+| updated_at | ISO-8601 string | `null` |
+| is_featured | bool | no |
 | sort_order | int | no |
 | cover_image | absolute URL | `null` |
 | gallery | `string[]` (absolute URLs) | `[]` |
@@ -47,9 +48,9 @@ success: { code, success: true, message, data }            // + pagination (GET 
 | testimonials | Testimonial[] | **show only** |
 | related_projects | Project[] (≤ 3, without `testimonials`) | **show only** |
 
-Not exposed: `meta_title`, `meta_description`, `video_url`, `created_at`, `updated_at`.
+Not exposed: `meta_title`, `meta_description`, `video_url`, `created_at`.
 
-**List query:** `page`, `per_page` (alias `limit`, default 9, clamped 1–50), `type`, `category` (slug or id), `category_id`, `technology` / `technology_id` (slug or id), `featured=1`. No `sort`. Fixed order: `sort_order ASC, completed_at DESC, id DESC`. Published and active only.
+**List query:** `page`, `per_page` (alias `limit`, default 9, clamped 1–50), `type`, `category` (slug or id), `category_id`, `technology` / `technology_id` (slug or id), `featured=1`. No `sort`. Fixed order: `is_featured DESC`, then `updated_at ASC` for featured items, then `COALESCE(completed_at, created_at) DESC, id DESC` for non-featured items (preserved across filters and pages; `related_projects` still uses `sort_order ASC, completed_at DESC, id DESC`). Published and active only.
 
 ### Type vs Category
 
@@ -154,12 +155,12 @@ Order is `sort_order ASC, id ASC`. Active only.
    - Only use the 7 endpoints above.
 4. **Image host differs from the API host** in production (`icodetech7.com` vs `eng-abdelrahman.dr-krok.com`).
 5. **Some slugs don't match their titles:** project 11 "Steel Tech…" has the slug `high-throughput-ecommerce-api`.
-6. **No project is currently `is_featured`**, so `?featured=1` returns an empty list.
+6. **Three projects are currently `is_featured`** (`id` 27, 28, 24), so `?featured=1` returns them ordered by `updated_at ASC`.
 7. **Duplicate alias fields:**
    - testimonials: `name`/`client_name`, `name_job`/`client_role`, `description`/`testimonial`
    - experiences: `achievements`/`highlights`
-8. **No `updated_at` or SEO fields** are exposed for building a sitemap. The only date is `completed_at`, and all slugs fit in one `?per_page=50` call.
+8. **`updated_at` (ISO-8601) is exposed for sitemaps**, alongside `slug` and `completed_at` (all slugs fit in one `?per_page=50` call). SEO fields (`meta_title`, `meta_description`) are still unexposed.
 9. **GET responses are cacheable:** `Cache-Control: public, max-age=60, s-maxage=300` plus an `ETag`. `If-None-Match` gets a 304.
 10. **CORS allows** `https://eng-abdulrahman-abu-eisha.vercel.app`, `http://localhost:5173` and `http://127.0.0.1:5173` only. Vercel preview URLs are blocked, and no `Authorization` header is allowed.
 11. **Validation messages (422) are fully translated** into the request language. For logic, key off the `errors` field names rather than the message text.
-12. **Content changes rebuild the site through a Vercel Deploy Hook**, at most once per minute. Reordering items in the dashboard does not trigger a rebuild.
+12. **Content changes rebuild the site through a Vercel Deploy Hook**, at most once per minute. Reordering items in the dashboard neither changes `updated_at` nor triggers a rebuild.

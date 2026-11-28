@@ -77,6 +77,7 @@ class ProjectResource extends JsonResource
             'case_study_url' => $this->case_study_url,
             'started_at' => $this->started_at?->toDateString(),
             'completed_at' => $this->completed_at?->toDateString(),
+            'updated_at' => $this->updated_at?->toIso8601String(),
             'is_featured' => (bool) $this->is_featured,
             'sort_order' => (int) $this->sort_order,
             'cover_image' => $absoluteCover,

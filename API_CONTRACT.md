@@ -1,7 +1,7 @@
 # عقد الـ API العام — v1
 
 > مبني على الكود الفعلي (`routes/api.php`، الـ Controllers، الـ Resources، الـ FormRequests) وعلى ردود حقيقية من قاعدة البيانات المحلية محفوظة في [`docs/api-fixtures/`](docs/api-fixtures/) (فهرس الحالات وأكواد الحالة والـ headers في [`docs/api-fixtures/_index.json`](docs/api-fixtures/_index.json)).
-> تاريخ الالتقاط: 2026-11-24 (اتعمل التقاط تاني بعد تنفيذ بنود §9 المعلَّمة ✅).
+> تاريخ الالتقاط: 2026-11-28 (اتعمل إعادة التقاط لملفات المشاريع `projects.index.*` و`projects.show.*` بعد تحديث ترتيب القائمة الافتراضي وإضافة `updated_at` للمشاريع).
 > ⚠️ العقد ده بيوصف الكود اللي في الريبو. الإنتاج (`eng-abdelrahman.dr-krok.com`) شغّال بنسخة أقدم (§8)، فالتعديلات المعلَّمة ✅ مش هتظهر هناك غير بعد الـ deploy.
 
 ## 0. أساسيات
@@ -102,16 +102,16 @@
 | `category` | slug أو id | — | لو رقم بيقارن بـ `category_id`، وإلا بالـ `slug`. slug مش موجود يرجّع قايمة فاضية |
 | `category_id` | int | — | نفس الكلام (`category_id` ليه الأولوية لو اتبعت الاتنين) |
 | `technology` / `technology_id` | slug أو id | — | المشاريع اللي فيها التقنية دي |
-| `featured` | bool (`1`/`true`) | — | المميزة بس. ⚠️ حالياً **مفيش ولا مشروع مميز** في البيانات، فبيرجع `[]` |
+| `featured` | bool (`1`/`true`) | — | المميزة بس (`is_featured=1`)، مرتبة بـ `updated_at ASC` (حالياً فيه 3 مشاريع مميزة: `id` 27، 28، 24) |
 | `sort` | — | — | **مش مدعوم** (بيتجاهل). |
 
 - **بيرجع إيه:** المنشور بس، يعني `is_active = 1` و`status = published`. (فيه 14 من أصل 18 في البيانات.)
-- **الترتيب الثابت:** `sort_order ASC`، وبعدين `completed_at DESC`، وبعدين `id DESC`.
+- **الترتيب الثابت (للقائمة `GET /api/v1/projects`):** المشاريع المميزة (`is_featured = 1`) أولاً مرتبة بـ `updated_at ASC` (اللي اتحدّث أول واحد يظهر الأول)، وبعدها باقي المشاريع من الأحدث للأقدم عبر `COALESCE(completed_at, created_at) DESC`، ثم `id DESC`. الترتيب ده ثابت مع الفلاتر (`type`, `category`, `technology`, `featured=1`) وعبر كل صفحات الـ pagination.
 - كل عنصر فيه `category` (object أو `null`) و`technologies` (array). **مفيهوش `testimonials`**.
 
 ### `GET /api/v1/projects/{slug}`
 - نفس حقول عنصر القايمة + `testimonials` (الآراء المفعّلة المرتبطة بالمشروع، بنفس ترتيب الآراء) + `related_projects`.
-- `related_projects`: لحد **3** مشاريع منشورة (من غير المشروع نفسه) بتشترك في **نفس التصنيف أو تقنية واحدة على الأقل**، مرتبة بنفس ترتيب القايمة (مش حسب درجة التشابه). كل عنصر منها بنفس شكل عنصر القايمة (من غير `testimonials`).
+- `related_projects`: لحد **3** مشاريع منشورة (من غير المشروع نفسه) بتشترك في **نفس التصنيف أو تقنية واحدة على الأقل**، ولسه مرتبة بـ `sort_order ASC` ثم `completed_at DESC` ثم `id DESC` (التعديل الجديد لترتيب القائمة `GET /api/v1/projects` بس). كل عنصر منها بنفس شكل عنصر القايمة (من غير `testimonials`).
 - لو الـ slug مش موجود، أو المشروع غير منشور أو غير مفعّل: `404 Project not found` (الـ fixtures: `projects.show.404-missing` و`404-unpublished`).
 
 ### حقول المشروع
@@ -133,6 +133,7 @@
 | `repo_url` | string | ممكن `null` | حالياً `null` في الكل |
 | `case_study_url`، `started_at` | — | **دايماً `null`** | ⚠️ العمودين **مش موجودين** في جدول `projects` |
 | `completed_at` | `YYYY-MM-DD` | ممكن `null` | |
+| `updated_at` | ISO-8601 string | ممكن `null` | تاريخ آخر تحديث (يُستخدم في فرز المميزين بـ `ASC` ومفيد للـ sitemap) |
 | `is_featured` | bool | لا | |
 | `sort_order` | int | لا | |
 | `cover_image` | absolute URL | ممكن `null` | |
@@ -142,7 +143,7 @@
 | `testimonials` | array من Testimonial | — | في `show` بس |
 | `related_projects` | array من Project | — | في `show` بس |
 
-**غير مُتاح في الـ API** (موجود في قاعدة البيانات بس مش بيرجع): `meta_title`، `meta_description`، `video_url`، `created_at`، `updated_at`، `is_active`. مفيش `published_at` أصلاً.
+**غير مُتاح في الـ API** (موجود في قاعدة البيانات بس مش بيرجع): `meta_title`، `meta_description`، `video_url`، `created_at`، `is_active`. مفيش `published_at` أصلاً.
 
 ### "النوع" مقابل "التصنيف"
 
@@ -177,7 +178,7 @@
   - أسماء الملفات خام (مثلاً `WhatsApp-Image-2026-11-24-at-2.42.40-AM.jpeg`)، فعامل الرابط كـ URL كامل.
 
 ### بخصوص الـ sitemap
-مفيش `updated_at` ولا `published_at` في الـ API. المتاح: `slug` و`completed_at` بس، وكل الـ slugs ممكن تتجاب في طلب واحد بـ `?per_page=50` (العدد الحالي 14).
+متاح دلوقتي `slug` و`updated_at` (ISO-8601) و`completed_at`، وكل الـ slugs ممكن تتجاب في طلب واحد بـ `?per_page=50` (العدد الحالي 14).
 
 ---
 
@@ -297,7 +298,7 @@
 ### ملاحظات بيانات (مش كود)
 - slugs مش مطابقة للمحتوى: المشروع `id=11` (Steel Tech) الـ slug بتاعه `high-throughput-ecommerce-api`، والمشروع `id=10` (24Courses، **مؤرشف**) الـ slug بتاعه `enterprise-erp-inventory-platform`. والرأي `id=5` مربوط بالمشروع 10 المؤرشف ده، فالـ API بيرجّع له `project: null`.
 - slug التصنيف `mnsat-taalmy` مكتوب عربي بحروف لاتينية.
-- مفيش ولا مشروع `is_featured=true`.
+- المشاريع المميزة حالياً (`is_featured=true`) عددها 3: `id` 27، 28، 24.
 - `achievements` في الخبرة `id=6` (en) فيها كلام زيادة: `"…successfully\nAch 2Helped…"`.
 - ScopeERP نوعه `ecommerce`.
 
@@ -314,7 +315,7 @@
 | 3 ✅ | روابط الـ pagination كانت بتسقط `lang`/`per_page`/الفلاتر | **اتنفذ:** `appends($request->query())` في `ProjectController::index`، و`PaginationCollection` بقى يبني `first`/`last` بـ `url()` |
 | 4 | أخطاء 404-route و429 و500 مش بنفس الـ envelope | `Handler::register()`: `renderable` لـ `api/*` يرجّع `{code, success:false, message}` بس |
 | 5 ✅ | رسايل تحقق كانت بترجع كمفاتيح خام | **اتنفذ:** ملفات `validation.php` (ar/en) كانت فاضية واتملت. اتضاف `min_string` وأسماء الحقول الناقصة في `portfolio_validation.php`. و`withValidator` في طلب الآراء بقى يبعت اسم الحقل |
-| 6 | مفيش حقول SEO وتواريخ للـ sitemap | إضافة `meta_title`، `meta_description`، `updated_at` (ISO)، `video_url` لـ `ProjectResource`. وحذف `started_at`/`case_study_url` (مالهمش عمود) أو إضافة migration ليهم |
+| 6 | ناقص بعض حقول SEO وبعض الأعمدة غير الموجودة | ✅ اتضاف `updated_at` (ISO-8601) لـ `ProjectResource`. لسه باقي: `meta_title`، `meta_description`، `video_url`، وحذف `started_at`/`case_study_url` (مالهمش عمود) أو إضافة migration ليهم |
 | 7 ✅ | الـ `challenge` نوعه كان بيتغير (`""` أو array) | **اتنفذ:** normalize في `ProjectResource`، فبقى دايماً array |
 | 8 | المعرض بيرجّع الأصل من غير مقاسات ولا alt | `registerMediaConversions` (`thumb` بعرض 480 و`large` بعرض 1280، صيغة webp، على queue)، وإضافة مفتاح **جديد** `gallery_images: [{url, thumb, large, alt, width, height}]` مع إبقاء `gallery` كما هو عشان مايتكسرش حاجة |
 | 9 | مفيش endpoint لتصنيفات المشاريع | `GET /api/v1/project-categories`: التصنيفات اللي فيها مشاريع منشورة + `projects_count` (موجود جاهز في `CategoryResource` عبر `whenCounted`) |
@@ -325,7 +326,7 @@
 | 14 | `?category=` على FAQs بيتجاهل، مع إن `FaqService::getActive(?string $category)` بيدعمه | تمرير `$request->query('category')` في `FaqController::index` |
 | 15 | `per_page=abc` بيتحول لـ 1 | `filter_var(..., FILTER_VALIDATE_INT)` مع fallback لـ 9 |
 | 16 ✅ | الـ GETs مكانش عليها rate limit فعلي | **اتنفذ:** السبب كان إن `RouteServiceProvider` بيستدعي `->middleware('ApiSetting')` تاني مرة، فبيمسح مجموعة `api` كلها (ومعاها `throttle:api`). اتصلّحت لـ `middleware(['api', 'ApiSetting'])`، والـ limiter `api` بقى 120 في الدقيقة لكل IP لطلبات GET/HEAD بس (`RouteServiceProvider::PUBLIC_API_READS_PER_MINUTE`) |
-| 17 | ملاحظات البيانات في §8 (slugs غلط، "Ach 2"، مفيش مشروع مميز) | تتصلّح من لوحة التحكم (تغيير الـ slug هيكسر أي روابط قديمة) |
+| 17 | ملاحظات البيانات في §8 (slugs غلط، "Ach 2") | تتصلّح من لوحة التحكم (تغيير الـ slug هيكسر أي روابط قديمة) |
 
 ---
 
@@ -338,7 +339,7 @@
 - **الـ Debounce:** `Cache::add` بقفل مدته 60 ثانية (`FrontendDeployHook::LOCK_KEY`)، يعني نداء واحد بالكتير كل دقيقة. أول تغيير هو اللي بيعمل الـ build، وأي تغييرات تانية في نفس الدقيقة مش بتعمل build جديد.
 - **التنفيذ:** `TriggerFrontendDeployJob` بيعمل `POST` على الرابط (اتصال 3 ثواني، timeout 5 ثواني، محاولة واحدة بس). أي فشل بيتسجل في الـ log **من غير الرابط**، ومش بيوقف عملية الحفظ أبداً. مع `QUEUE_CONNECTION=sync` الـ job بيتنفذ جوه نفس الطلب.
 - **حدود معروفة:**
-  - إعادة الترتيب (`reorder`) بتستخدم `query()->update()`، وده مش بيطلق أحداث Eloquent، فمش بيعمل build.
+  - إعادة الترتيب (`reorder`) بتستخدم base query builder (`toBase()->update()`)، وده لا بيغيّر `updated_at` ولا بيطلق أحداث Eloquent، فمش بيعمل build.
   - التغييرات اللي بتحصل في نفس الدقيقة بعد أول build مش هتظهر غير مع أول تغيير بعد ما الدقيقة تخلص.
 - **الاختبارات:** `phpunit.xml` بيفرض إن `VERCEL_DEPLOY_HOOK_URL` يكون فاضي، فالاختبارات مش ممكن تنادي الهوك الحقيقي.
 

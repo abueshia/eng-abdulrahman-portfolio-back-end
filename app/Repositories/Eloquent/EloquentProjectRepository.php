@@ -146,7 +146,7 @@ class EloquentProjectRepository extends BaseRepository implements ProjectReposit
             $query->featured();
         }
 
-        return $query->ordered()->paginate($perPage);
+        return $query->orderedForPublicList()->paginate($perPage);
     }
 
     /**
