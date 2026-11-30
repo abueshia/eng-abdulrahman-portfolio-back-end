@@ -1,0 +1,1 @@
+<?php /**PATH D:\laragon\www\eng-abdulrahman-portfolio-back-end\resources\views/front/index.blade.php ENDPATH**/ ?>
